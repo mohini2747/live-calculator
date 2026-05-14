@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Calculator</title>
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #121212;
+            margin: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .calculator {
+            background-color: #1e1e1e;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            padding: 25px;
+            width: 320px;
+        }
+
+        .display {
+            background-color: #2a2a2a;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            text-align: right;
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.2);
+            position: relative;
+        }
+
+        .expression {
+            color: #888;
+            font-size: 14px;
+            min-height: 20px;
+            margin-bottom: 5px;
+            word-wrap: break-word;
+        }
+
+        .result {
+            color: #fff;
+            font-size: 36px;
+            font-weight: bold;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .live-preview {
+            position: absolute;
+            bottom: 25px;
+            left: 20px;
+            color: #4CAF50;
+            /* Green color to indicate live result */
+            font-size: 18px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .live-preview.active {
+            opacity: 1;
+        }
+
+        .buttons {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+        }
+
+        button {
+            border: none;
+            outline: none;
+            background-color: #333;
+            color: #fff;
+            font-size: 20px;
+            padding: 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        button:hover {
+            background-color: #444;
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        button.operator {
+            background-color: #ff9500;
+            color: white;
+            font-weight: bold;
+        }
+
+        button.operator:hover {
+            background-color: #ffaa33;
+        }
+
+        button.action {
+            background-color: #a5a5a5;
+            color: #000;
+            font-weight: bold;
+        }
+
+        button.action:hover {
+            background-color: #d4d4d2;
+        }
+
+        button.equal {
+            grid-column: span 2;
+            background-color: #ff9500;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="calculator">
+        <div class="display">
+            <div class="expression" id="expression"></div>
+            <div class="live-preview" id="live-preview"></div>
+            <div class="result" id="result">0</div>
+        </div>
+        <div class="buttons">
+            <button class="action" onclick="clearAll()">AC</button>
+            <button class="action" onclick="deleteLast()">DEL</button>
+            <button class="operator" onclick="appendOperator('%')">%</button>
+            <button class="operator" onclick="appendOperator('/')">÷</button>
+
+            <button onclick="appendNumber('7')">7</button>
+            <button onclick="appendNumber('8')">8</button>
+            <button onclick="appendNumber('9')">9</button>
+            <button class="operator" onclick="appendOperator('*')">×</button>
+
+            <button onclick="appendNumber('4')">4</button>
+            <button onclick="appendNumber('5')">5</button>
+            <button onclick="appendNumber('6')">6</button>
+            <button class="operator" onclick="appendOperator('-')">−</button>
+
+            <button onclick="appendNumber('1')">1</button>
+            <button onclick="appendNumber('2')">2</button>
+            <button onclick="appendNumber('3')">3</button>
+            <button class="operator" onclick="appendOperator('+')">+</button>
+
+            <button onclick="appendNumber('0')">0</button>
+            <button onclick="appendNumber('.')">.</button>
+            <button class="equal" onclick="calculate()">=</button>
+        </div>
+    </div>
+
+    <script>
+        const expressionElement = document.getElementById('expression');
+        const resultElement = document.getElementById('result');
+        const livePreviewElement = document.getElementById('live-preview');
+
+        let currentInput = '';
+        let expression = '';
+
+        function updateDisplay() {
+            // Replace internal operators with nice display symbols
+            let displayExpression = expression.replace(/\*/g, '×').replace(/\//g, '÷');
+            expressionElement.innerText = displayExpression;
+
+            // Format current input for display (handling negative sign nicely)
+            if (currentInput === '-') {
+                resultElement.innerText = '-';
+            } else {
+                resultElement.innerText = currentInput || '0';
+            }
+
+            updateLivePreview();
+        }
+
+        function appendNumber(number) {
+            if (number === '.' && currentInput.includes('.')) return;
+            // Prevent leading zeros unless it's a decimal
+            if (currentInput === '0' && number !== '.') {
+                currentInput = number;
+            } else {
+                currentInput += number;
+            }
+            updateDisplay();
+        }
+
+        function appendOperator(operator) {
+            // Handle negative numbers at the start or after an operator
+            if (operator === '-' && currentInput === '') {
+                currentInput = '-';
+                updateDisplay();
+                return;
+            }
+
+            if (currentInput === '' && expression === '') return;
+            if (currentInput === '' || currentInput === '-') {
+                // Change the last operator
+                if (currentInput === '-') currentInput = '';
+                expression = expression.slice(0, -1) + operator;
+            } else {
+                expression += currentInput + operator;
+                currentInput = '';
+            }
+            updateDisplay();
+        }
+
+        function clearAll() {
+            currentInput = '';
+            expression = '';
+            livePreviewElement.classList.remove('active');
+            updateDisplay();
+        }
+
+        function deleteLast() {
+            currentInput = currentInput.toString().slice(0, -1);
+            updateDisplay();
+        }
+
+        function getCalculatedValue(exprString) {
+            try {
+                // Avoid eval on empty or just operator
+                if (!exprString || /^[\+\-\*\/\%]$/.test(exprString)) return null;
+
+                // Remove trailing operators before evaluation
+                if (/[\+\-\*\/\%]$/.test(exprString)) {
+                    exprString = exprString.slice(0, -1);
+                }
+
+                // Use Function constructor instead of eval for slightly better safety
+                const result = new Function('return ' + exprString)();
+
+                if (result !== undefined && !isNaN(result) && isFinite(result)) {
+                    return Number.isInteger(result) ? result : parseFloat(result.toFixed(8));
+                }
+                return null;
+            } catch (error) {
+                return null;
+            }
+        }
+
+        function updateLivePreview() {
+            const evalStr = expression + currentInput;
+            const liveResult = getCalculatedValue(evalStr);
+
+            if (liveResult !== null && expression !== '') {
+                livePreviewElement.innerText = liveResult;
+                livePreviewElement.classList.add('active');
+            } else {
+                livePreviewElement.classList.remove('active');
+            }
+        }
+
+        function calculate() {
+            if (currentInput === '' && expression === '') return;
+
+            const evalStr = expression + currentInput;
+            const finalResult = getCalculatedValue(evalStr);
+
+            if (finalResult !== null) {
+                currentInput = finalResult.toString();
+                expression = '';
+                livePreviewElement.classList.remove('active');
+                updateDisplay();
+            } else {
+                resultElement.innerText = 'Error';
+                currentInput = '';
+                expression = '';
+                livePreviewElement.classList.remove('active');
+            }
+        }
+
+        // Keyboard support
+        document.addEventListener('keydown', (event) => {
+            if (/[0-9.]/.test(event.key)) appendNumber(event.key);
+            if (['+', '-', '*', '/', '%'].test(event.key)) appendOperator(event.key);
+            if (event.key === 'Enter' || event.key === '=') {
+                event.preventDefault();
+                calculate();
+            }
+            if (event.key === 'Backspace') deleteLast();
+            if (event.key === 'Escape') clearAll();
+        });
+    </script>
+</body>
+
+</html>
